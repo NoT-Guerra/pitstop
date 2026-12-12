@@ -7,10 +7,11 @@ import { CATEGORIES, ruleToQL } from "../src/categories.js";
 
 const OVERPASS = process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
 
-// Area selectors: Italian municipalities of different size, plus Munich as a comparison
+// Area selectors: Italian municipalities of different size (from a 22k-inhabitant town up), plus Munich as a comparison
 // from a country with a strong mapping community and many street vending machines.
 // (Whole countries were tried first: the public Overpass instance drops those queries.)
 const AREAS = [
+  { name: "Santarcangelo", ql: 'area["name"="Santarcangelo di Romagna"]["admin_level"="8"]["boundary"="administrative"]' },
   { name: "Cesena", ql: 'area["name"="Cesena"]["admin_level"="8"]["boundary"="administrative"]' },
   { name: "Bologna", ql: 'area["name"="Bologna"]["admin_level"="8"]["boundary"="administrative"]' },
   { name: "Milano", ql: 'area["name"="Milano"]["admin_level"="8"]["boundary"="administrative"]' },
