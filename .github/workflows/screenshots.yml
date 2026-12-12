@@ -1,0 +1,27 @@
+name: Screenshots
+
+# Renders README screenshots with live OSM data and uploads them as an artifact,
+# so they can be reviewed before anything is committed.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/screenshots.mjs
+      - .github/workflows/screenshots.yml
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: python3 -m http.server 8000 &
+      - run: node scripts/screenshots.mjs http://localhost:8000/ screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
