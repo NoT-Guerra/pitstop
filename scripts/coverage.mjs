@@ -37,7 +37,9 @@ async function countArea(area) {
       const counts = (await res.json()).elements.map((e) => Number(e.tags.total));
       return RULES.map((_, i) => counts.slice(i * 3, i * 3 + 3));
     }
-    if (attempt === 3) throw new Error(`${area.name}: HTTP ${res.status}`);
+    const body = (await res.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 400);
+    if (attempt === 3) throw new Error(`${area.name}: HTTP ${res.status} ${body}`);
+    console.error(`${area.name}: HTTP ${res.status}, retrying. ${body}`);
     await new Promise((r) => setTimeout(r, 30_000 * attempt));
   }
 }
@@ -47,7 +49,13 @@ const pct = (part, total) => (total ? `${Math.round((100 * part) / total)}%` : "
 const results = [];
 for (const area of AREAS) {
   console.error(`Counting ${area.name}…`);
-  results.push(await countArea(area));
+  try {
+    results.push(await countArea(area));
+  } catch (err) {
+    // Keep going: one overloaded area should not hide the others.
+    console.log(`::warning title=OSM coverage::${err.message}`);
+    results.push(RULES.map(() => null));
+  }
 }
 
 const lines = [
@@ -57,6 +65,7 @@ const lines = [
   `|---|---|---|${AREAS.map(() => "---:").join("|")}|`,
   ...RULES.map(({ category, rule }, i) => {
     const cells = results.map((r) => {
+      if (!r[i]) return "n/a";
       const [n, hours, checked] = r[i];
       return n ? `${n} (${pct(hours, n)} / ${pct(checked, n)})` : "0";
     });

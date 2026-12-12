@@ -9,6 +9,9 @@ on:
       - scripts/screenshots.mjs
       - .github/workflows/screenshots.yml
 
+permissions:
+  contents: write
+
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -25,3 +28,13 @@ jobs:
         with:
           name: screenshots
           path: screenshots/
+      # Also attach them to a draft release (never published), whose assets are easy to
+      # download for review without unzipping artifacts.
+      - name: Attach to draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete screenshots-preview --yes 2>/dev/null || true
+          gh release create screenshots-preview screenshots/*.png --draft --target "$GITHUB_SHA" \
+            --title "Screenshot preview" --notes "Draft for review, not a release."
