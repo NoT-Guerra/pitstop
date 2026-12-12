@@ -5,6 +5,8 @@ import { findPlaces, geocode } from "./api.js";
 import { CATEGORIES, getCategory } from "./categories.js";
 import { applyFilters, escapeHtml, formatDistance, safeUrl } from "./geo.js";
 
+const plural = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;
+
 const DEFAULT_VIEW = { lat: 44.1391, lon: 12.2431 }; // Cesena
 const ACCENT = "#c8102e";
 
@@ -49,7 +51,7 @@ function popupHtml(p) {
   const link = safeUrl(p.website);
   const { origin } = state;
   return `<strong>${escapeHtml(p.name)}</strong><br>
-    <span class="badge ${p.match}">${p.match === "likely" ? "Likely: " : ""}${escapeHtml(p.matchLabel)}</span><br>
+    ${p.named || p.match === "likely" ? `<span class="badge ${p.match}">${p.match === "likely" ? "Likely: " : ""}${escapeHtml(p.matchLabel)}</span><br>` : ""}
     ${p.details.map((d) => `${escapeHtml(d)}<br>`).join("")}
     ${p.address ? `${escapeHtml(p.address)}<br>` : ""}
     ${p.openingHours ? `🕒 ${escapeHtml(p.openingHours)}<br>` : ""}
@@ -87,6 +89,16 @@ function renderCategoryControls() {
   els.directOnlyWrap.hidden = !cat.rules.some((r) => r.match === "likely");
 }
 
+/** Second line of a result: why it matched (if not obvious), address, first detail. */
+function meta(p) {
+  const parts = [];
+  if (p.match === "likely") parts.push(`Likely · ${p.matchLabel}`);
+  else if (p.named) parts.push(p.matchLabel);
+  if (p.address) parts.push(p.address);
+  if (p.details[0]) parts.push(p.details[0]);
+  return parts.join(" · ") || "No name or address on the map";
+}
+
 function render() {
   const cat = state.category;
   const visible = applyFilters(state.places, cat, state.enabled, { directOnly: els.directOnly.checked });
@@ -99,8 +111,8 @@ function render() {
     li.className = p.match;
     li.innerHTML = `<button type="button">
         <span class="name">${escapeHtml(p.name)}</span>
-        <span class="dist">${formatDistance(p.distance)}</span>
-        <span class="meta">${p.match === "likely" ? "Likely · " : ""}${escapeHtml(p.matchLabel)}${p.address ? ` · ${escapeHtml(p.address)}` : ""}</span>
+        <span class="dist">${formatDistance(p.distance)} ${p.direction}</span>
+        <span class="meta">${escapeHtml(meta(p))}</span>
       </button>`;
     li.querySelector("button").addEventListener("click", () => {
       map.setView([p.lat, p.lon], 18);
@@ -112,8 +124,8 @@ function render() {
   const hidden = state.places.length - visible.length;
   const direct = visible.filter((p) => p.match === "direct").length;
   const likely = visible.length - direct;
-  let text = `${direct} ${escapeHtml(cat.label.toLowerCase())} mapped nearby`;
-  if (likely) text += `, plus ${likely} likely place${likely === 1 ? "" : "s"}`;
+  let text = `${plural(direct, cat.noun)} mapped nearby`;
+  if (likely) text += `, plus ${plural(likely, ["likely place", "likely places"])}`;
   if (hidden) text += ` (${hidden} hidden by filters)`;
   text += ".";
   if (!direct) {
@@ -127,7 +139,7 @@ async function search() {
   const { origin, category } = state;
   if (!origin) return;
   const radius = Number(els.radius.value);
-  setStatus(`Looking for ${escapeHtml(category.label.toLowerCase())}…`);
+  setStatus(`Looking for ${category.noun[1]}…`);
   originMarker?.remove();
   radiusCircle?.remove();
   originMarker = L.circleMarker([origin.lat, origin.lon], { radius: 7, color: ACCENT, fillOpacity: 1 }).addTo(map);

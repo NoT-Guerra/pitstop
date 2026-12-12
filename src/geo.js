@@ -14,6 +14,15 @@ export function haversine(a, b) {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
 }
 
+/** Compass direction from a to b, 8 points ("N", "NE", ...). */
+export function compass(a, b) {
+  const rad = (deg) => (deg * Math.PI) / 180;
+  const y = Math.sin(rad(b.lon - a.lon)) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
+  const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(deg / 45) % 8];
+}
+
 /** "850 m" or "1.4 km". */
 export function formatDistance(metres) {
   return metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
@@ -40,6 +49,7 @@ export function parsePlace(el, origin, category) {
   return {
     id: `${el.type}/${el.id}`,
     name: tags.name ?? tags.brand ?? tags.operator ?? rule.label,
+    named: Boolean(tags.name ?? tags.brand ?? tags.operator),
     lat,
     lon,
     match: rule.match,
@@ -50,6 +60,7 @@ export function parsePlace(el, origin, category) {
     details: describe(tags),
     tags,
     distance: origin ? haversine(origin, { lat, lon }) : 0,
+    direction: origin ? compass(origin, { lat, lon }) : "",
   };
 }
 
