@@ -1,7 +1,8 @@
 name: Screenshots
 
 # Renders README screenshots with live OSM data and uploads them as an artifact,
-# so they can be reviewed before anything is committed.
+# so they can be reviewed before anything is committed. The run fails if the page breaks its
+# own Content-Security-Policy (see index.html).
 on:
   workflow_dispatch:
   push:
@@ -12,31 +13,21 @@ on:
       - .github/workflows/screenshots.yml
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps chromium
       - run: python3 -m http.server 8000 &
       - run: node scripts/screenshots.mjs http://localhost:8000/ screenshots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: screenshots
           path: screenshots/
-      # Also attach them to a draft release (never published), whose assets are easy to
-      # download for review without unzipping artifacts.
-      - name: Attach to draft release
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete screenshots-preview --yes 2>/dev/null || true
-          gh release create screenshots-preview screenshots/*.png --draft --target "$GITHUB_SHA" \
-            --title "Screenshot preview" --notes "Draft for review, not a release."

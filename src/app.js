@@ -55,9 +55,9 @@ function popupHtml(p) {
     ${p.details.map((d) => `${escapeHtml(d)}<br>`).join("")}
     ${p.address ? `${escapeHtml(p.address)}<br>` : ""}
     ${p.openingHours ? `🕒 ${escapeHtml(p.openingHours)}<br>` : ""}
-    ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener">Website</a> · ` : ""}
+    ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Website</a> · ` : ""}
     <a href="https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${origin.lat},${origin.lon};${p.lat},${p.lon}" target="_blank" rel="noopener">Walking directions</a> ·
-    <a href="https://www.openstreetmap.org/${p.id}" target="_blank" rel="noopener">Wrong? Fix on OSM</a>`;
+    <a href="https://www.openstreetmap.org/${escapeHtml(p.id)}" target="_blank" rel="noopener">Wrong? Fix on OSM</a>`;
 }
 
 function icon(p) {
@@ -78,7 +78,7 @@ function renderCategoryControls() {
   els.filters.innerHTML = "";
   for (const f of cat.filters) {
     const label = document.createElement("label");
-    label.innerHTML = `<input type="checkbox" value="${f.id}"> ${escapeHtml(f.label)}`;
+    label.innerHTML = `<input type="checkbox" value="${escapeHtml(f.id)}"> ${escapeHtml(f.label)}`;
     label.querySelector("input").addEventListener("change", (e) => {
       if (e.target.checked) state.enabled.add(f.id);
       else state.enabled.delete(f.id);
