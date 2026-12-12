@@ -1,6 +1,6 @@
 # PitStop
 
-[![CI](https://github.com/NoT-Guerra/cafe-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/NoT-Guerra/cafe-finder/actions/workflows/ci.yml)
+[![CI](https://github.com/NoT-Guerra/pitstop/actions/workflows/ci.yml/badge.svg)](https://github.com/NoT-Guerra/pitstop/actions/workflows/ci.yml)
 
 **Find the small stops that big map apps skip**: drinking fountains, public toilets, places
 to top up a phone's SIM credit, cigarette and condom vending machines, any vending
@@ -11,7 +11,7 @@ It runs entirely in the browser on open data: **Leaflet + OpenStreetMap** tiles,
 **Nominatim** for place search and the **Overpass API** for the objects. No API key, no
 account, no tracking.
 
-**Live:** https://not-guerra.github.io/cafe-finder/
+**Live:** https://not-guerra.github.io/pitstop/
 
 ## Screenshots
 
