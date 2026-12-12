@@ -1,6 +1,8 @@
 // Pure functions: geometry, Overpass query building, parsing and filtering.
 // No DOM or network here, so everything can be unit-tested with `node --test`.
 
+import { describe, matchRule, ruleToQL } from "./categories.js";
+
 const EARTH_RADIUS_M = 6_371_000;
 
 /** Great-circle distance in metres between two {lat, lon} points (haversine). */
@@ -17,53 +19,61 @@ export function formatDistance(metres) {
   return metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 }
 
-/** Overpass QL query for cafés (nodes and buildings) within `radius` metres. */
-export function buildOverpassQuery({ lat, lon }, radius) {
+/** Overpass QL query for every rule of `category` within `radius` metres. */
+export function buildOverpassQuery({ lat, lon }, radius, category) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("Invalid coordinates");
   if (!(radius > 0 && radius <= 10_000)) throw new Error("Radius must be between 1 and 10000 m");
-  const around = `around:${Math.round(radius)},${lat.toFixed(6)},${lon.toFixed(6)}`;
-  return `[out:json][timeout:25];(node["amenity"="cafe"](${around});way["amenity"="cafe"](${around}););out center tags;`;
+  const around = `(around:${Math.round(radius)},${lat.toFixed(6)},${lon.toFixed(6)})`;
+  const selectors = category.rules.map((r) => `nwr${ruleToQL(r)}${around};`).join("");
+  return `[out:json][timeout:25];(${selectors});out center tags;`;
 }
 
-/** Convert an Overpass element into a flat café object (null if unusable). */
-export function parseCafe(el, origin) {
+/** Convert an Overpass element into a flat place object (null if unusable or off-category). */
+export function parsePlace(el, origin, category) {
   const lat = el.lat ?? el.center?.lat;
   const lon = el.lon ?? el.center?.lon;
   if (lat === undefined || lon === undefined) return null;
-  const t = el.tags ?? {};
-  const street = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
+  const tags = el.tags ?? {};
+  const rule = matchRule(category, tags);
+  if (!rule) return null;
+  const street = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(" ");
   return {
     id: `${el.type}/${el.id}`,
-    name: t.name ?? "Unnamed café",
+    name: tags.name ?? tags.brand ?? tags.operator ?? rule.label,
     lat,
     lon,
-    address: [street, t["addr:city"]].filter(Boolean).join(", "),
-    openingHours: t.opening_hours ?? "",
-    website: t.website ?? t["contact:website"] ?? "",
-    wifi: ["wlan", "yes", "free"].includes(t.internet_access),
-    outdoor: t.outdoor_seating === "yes",
-    wheelchair: t.wheelchair === "yes",
+    match: rule.match,
+    matchLabel: rule.label,
+    address: [street, tags["addr:city"]].filter(Boolean).join(", "),
+    openingHours: tags.opening_hours ?? "",
+    website: tags.website ?? tags["contact:website"] ?? "",
+    details: describe(tags),
+    tags,
     distance: origin ? haversine(origin, { lat, lon }) : 0,
   };
 }
 
 /** Parse an Overpass response: drop unusable elements and duplicates, sort by distance. */
-export function parseOverpass(json, origin) {
+export function parseOverpass(json, origin, category) {
   const seen = new Set();
-  const cafes = [];
+  const places = [];
   for (const el of json.elements ?? []) {
-    const cafe = parseCafe(el, origin);
-    if (cafe && !seen.has(cafe.id)) {
-      seen.add(cafe.id);
-      cafes.push(cafe);
+    const place = parsePlace(el, origin, category);
+    if (place && !seen.has(place.id)) {
+      seen.add(place.id);
+      places.push(place);
     }
   }
-  return cafes.sort((a, b) => a.distance - b.distance);
+  return places.sort((a, b) => a.distance - b.distance);
 }
 
-/** Keep cafés matching every enabled filter ({wifi, outdoor, wheelchair}). */
-export function applyFilters(cafes, filters) {
-  return cafes.filter((c) => Object.entries(filters).every(([key, on]) => !on || c[key]));
+/**
+ * Keep places that pass every enabled filter of the category.
+ * `enabled` is a Set of filter ids; `directOnly` hides proxy ("likely") matches.
+ */
+export function applyFilters(places, category, enabled, { directOnly = false } = {}) {
+  const active = category.filters.filter((f) => enabled.has(f.id));
+  return places.filter((p) => (!directOnly || p.match === "direct") && active.every((f) => f.test(p.tags)));
 }
 
 /** Only allow http(s) links coming from map data (no javascript: URLs). */

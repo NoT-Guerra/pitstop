@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cafe Finder</title>
-  <meta name="description" content="Find cafés near you on an OpenStreetMap map. No API key, no tracking.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <title>PitStop: the small stops near you</title>
+  <meta name="description" content="Find drinking fountains, public toilets, phone top-ups and vending machines near you, from OpenStreetMap. No API key, no tracking.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>☕ Cafe Finder</h1>
+    <div class="brand">
+      <h1>🏁 PitStop</h1>
+      <p class="tagline">Water, toilets, top-ups, vending machines: the small stops big map apps skip.</p>
+    </div>
     <form id="search-form" class="search" role="search">
       <label class="sr-only" for="place">City or address</label>
       <input id="place" name="place" type="search" placeholder="City or address, e.g. Cesena" autocomplete="off">
@@ -23,20 +26,22 @@
 
   <div class="layout">
     <aside class="sidebar" aria-label="Results">
+      <div id="categories" class="categories" role="group" aria-label="What are you looking for?"></div>
       <div class="controls">
         <label>Radius
           <select id="radius">
-            <option value="500">500 m</option>
-            <option value="1000" selected>1 km</option>
+            <option value="250">250 m</option>
+            <option value="500" selected>500 m</option>
+            <option value="1000">1 km</option>
             <option value="2000">2 km</option>
-            <option value="5000">5 km</option>
           </select>
         </label>
-        <label><input type="checkbox" id="f-wifi"> Wi-Fi</label>
-        <label><input type="checkbox" id="f-outdoor"> Outdoor seating</label>
-        <label><input type="checkbox" id="f-wheelchair"> Wheelchair</label>
+        <span id="filters" class="filters"></span>
+        <label id="direct-only-wrap" title="Hide places that only probably have it (e.g. a pharmacy for condoms)">
+          <input type="checkbox" id="direct-only"> Direct matches only
+        </label>
       </div>
-      <p id="status" class="status" role="status">Search a place or use your location.</p>
+      <p id="status" class="status" role="status">Pick what you need, then search a place, use 📍 or right-click the map.</p>
       <ol id="results" class="results"></ol>
     </aside>
     <main id="map" class="map" aria-label="Map"></main>

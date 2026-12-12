@@ -24,12 +24,12 @@ export function geocode(text) {
   });
 }
 
-/** Cafés around a point, sorted by distance. */
-export function findCafes(origin, radius) {
-  const query = buildOverpassQuery(origin, radius);
+/** Places of one category around a point, sorted by distance. */
+export function findPlaces(origin, radius, category) {
+  const query = buildOverpassQuery(origin, radius, category);
   return cached(query, async () => {
     const res = await fetch(OVERPASS, { method: "POST", body: new URLSearchParams({ data: query }) });
     if (!res.ok) throw new Error(`Overpass error (HTTP ${res.status}), try again in a minute`);
-    return parseOverpass(await res.json(), origin);
+    return parseOverpass(await res.json(), origin, category);
   });
 }

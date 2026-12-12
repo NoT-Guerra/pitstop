@@ -1,0 +1,21 @@
+name: OSM coverage
+
+# Measures how many OpenStreetMap objects each category rule finds in a few reference
+# areas (see scripts/coverage.mjs). Runs by hand, and whenever the rules change.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - src/categories.js
+      - scripts/coverage.mjs
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run coverage
