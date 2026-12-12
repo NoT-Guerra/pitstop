@@ -98,12 +98,14 @@ export const CATEGORIES = [
     noun: ["vending machine", "vending machines"],
     label: "Any vending machine",
     emoji: "🥤",
-    rules: [{ match: "direct", label: "Vending machine", tags: [is("amenity", "vending_machine"), PUBLIC] }],
+    // Parking meters are tagged as vending machines (vending=parking_tickets) and, in Italian
+    // town centres, outnumber every other kind: they are not a pit stop, so they are left out.
+    rules: [{ match: "direct", label: "Vending machine", tags: [is("amenity", "vending_machine"), not("vending", "parking_tickets"), PUBLIC] }],
     filters: [
       { id: "drinks", label: "Drinks", test: (t) => vendingItems(t).some((v) => ["drinks", "water", "milk"].includes(v)) },
       { id: "snacks", label: "Snacks / food", test: (t) => vendingItems(t).some((v) => ["sweets", "food", "snacks", "bread", "pizza"].includes(v)) },
       { id: "coffee", label: "Coffee", test: (t) => vendingItems(t).includes("coffee") },
-      { id: "tickets", label: "Tickets", test: (t) => vendingItems(t).some((v) => v.endsWith("_tickets")) },
+      { id: "tickets", label: "Transport tickets", test: (t) => vendingItems(t).includes("public_transport_tickets") },
     ],
   },
   {
@@ -111,7 +113,11 @@ export const CATEGORIES = [
     noun: ["café", "cafés"],
     label: "Café",
     emoji: "☕",
-    rules: [{ match: "direct", label: "Café", tags: [is("amenity", "cafe")] }],
+    rules: [
+      { match: "direct", label: "Café", tags: [is("amenity", "cafe")] },
+      // In Italy the place for an espresso is the "bar", often tagged amenity=bar.
+      { match: "likely", label: "Bar: in Italy usually serves coffee", tags: [is("amenity", "bar")] },
+    ],
     filters: [
       { id: "wifi", label: "Wi-Fi", test: (t) => ["wlan", "yes", "free"].includes(t.internet_access) },
       { id: "outdoor", label: "Outdoor seating", test: yes("outdoor_seating") },
