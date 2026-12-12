@@ -1,23 +1,24 @@
-// UI wiring: Leaflet map, search form, filters and the result list.
+// UI wiring: Leaflet map, category picker, search form, filters and the result list.
 /* global L */
 
-import { findCafes, geocode } from "./api.js";
+import { findPlaces, geocode } from "./api.js";
+import { CATEGORIES, getCategory } from "./categories.js";
 import { applyFilters, escapeHtml, formatDistance, safeUrl } from "./geo.js";
 
 const DEFAULT_VIEW = { lat: 44.1391, lon: 12.2431 }; // Cesena
+const ACCENT = "#c8102e";
 
 const els = {
   form: document.getElementById("search-form"),
   place: document.getElementById("place"),
   locate: document.getElementById("locate"),
+  categories: document.getElementById("categories"),
   radius: document.getElementById("radius"),
+  filters: document.getElementById("filters"),
+  directOnly: document.getElementById("direct-only"),
+  directOnlyWrap: document.getElementById("direct-only-wrap"),
   status: document.getElementById("status"),
   results: document.getElementById("results"),
-  filters: {
-    wifi: document.getElementById("f-wifi"),
-    outdoor: document.getElementById("f-outdoor"),
-    wheelchair: document.getElementById("f-wheelchair"),
-  },
 };
 
 const map = L.map("map").setView([DEFAULT_VIEW.lat, DEFAULT_VIEW.lon], 14);
@@ -28,65 +29,146 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 const markers = L.layerGroup().addTo(map);
 let originMarker = null;
 let radiusCircle = null;
-let state = { origin: null, cafes: [] };
+const state = {
+  origin: null,
+  category: getCategory(new URLSearchParams(location.hash.slice(1)).get("cat")),
+  places: [],
+  enabled: new Set(),
+};
 
-function setStatus(text, isError = false) {
-  els.status.textContent = text;
+function setStatus(html, isError = false) {
+  els.status.innerHTML = html;
   els.status.classList.toggle("error", isError);
 }
 
-function popupHtml(c) {
-  const link = safeUrl(c.website);
-  return `<strong>${escapeHtml(c.name)}</strong><br>
-    ${c.address ? `${escapeHtml(c.address)}<br>` : ""}
-    ${c.openingHours ? `🕒 ${escapeHtml(c.openingHours)}<br>` : ""}
+function osmEditLink(lat, lon) {
+  return `https://www.openstreetmap.org/edit#map=19/${lat.toFixed(5)}/${lon.toFixed(5)}`;
+}
+
+function popupHtml(p) {
+  const link = safeUrl(p.website);
+  const { origin } = state;
+  return `<strong>${escapeHtml(p.name)}</strong><br>
+    <span class="badge ${p.match}">${p.match === "likely" ? "Likely: " : ""}${escapeHtml(p.matchLabel)}</span><br>
+    ${p.details.map((d) => `${escapeHtml(d)}<br>`).join("")}
+    ${p.address ? `${escapeHtml(p.address)}<br>` : ""}
+    ${p.openingHours ? `🕒 ${escapeHtml(p.openingHours)}<br>` : ""}
     ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener">Website</a> · ` : ""}
-    <a href="https://www.openstreetmap.org/directions?route=${state.origin.lat},${state.origin.lon};${c.lat},${c.lon}" target="_blank" rel="noopener">Directions</a>`;
+    <a href="https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${origin.lat},${origin.lon};${p.lat},${p.lon}" target="_blank" rel="noopener">Walking directions</a> ·
+    <a href="https://www.openstreetmap.org/${p.id}" target="_blank" rel="noopener">Wrong? Fix on OSM</a>`;
+}
+
+function icon(p) {
+  return L.divIcon({
+    className: `pin ${p.match}`,
+    html: `<span>${state.category.emoji}</span>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -14],
+  });
+}
+
+function renderCategoryControls() {
+  const cat = state.category;
+  for (const btn of els.categories.querySelectorAll("button")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.id === cat.id));
+  }
+  els.filters.innerHTML = "";
+  for (const f of cat.filters) {
+    const label = document.createElement("label");
+    label.innerHTML = `<input type="checkbox" value="${f.id}"> ${escapeHtml(f.label)}`;
+    label.querySelector("input").addEventListener("change", (e) => {
+      if (e.target.checked) state.enabled.add(f.id);
+      else state.enabled.delete(f.id);
+      render();
+    });
+    els.filters.appendChild(label);
+  }
+  els.directOnlyWrap.hidden = !cat.rules.some((r) => r.match === "likely");
 }
 
 function render() {
-  const filters = Object.fromEntries(Object.entries(els.filters).map(([k, el]) => [k, el.checked]));
-  const visible = applyFilters(state.cafes, filters);
+  const cat = state.category;
+  const visible = applyFilters(state.places, cat, state.enabled, { directOnly: els.directOnly.checked });
   markers.clearLayers();
   els.results.innerHTML = "";
-  for (const c of visible) {
-    const marker = L.marker([c.lat, c.lon], { title: c.name }).bindPopup(popupHtml(c));
+  for (const p of visible) {
+    const marker = L.marker([p.lat, p.lon], { title: p.name, icon: icon(p) }).bindPopup(popupHtml(p));
     markers.addLayer(marker);
     const li = document.createElement("li");
+    li.className = p.match;
     li.innerHTML = `<button type="button">
-        <span class="name">${escapeHtml(c.name)}</span>
-        <span class="dist">${formatDistance(c.distance)}</span>
-        <span class="meta">${[c.wifi && "📶", c.outdoor && "🌳", c.wheelchair && "♿"].filter(Boolean).join(" ")}
-          ${escapeHtml(c.address)}</span>
+        <span class="name">${escapeHtml(p.name)}</span>
+        <span class="dist">${formatDistance(p.distance)}</span>
+        <span class="meta">${p.match === "likely" ? "Likely · " : ""}${escapeHtml(p.matchLabel)}${p.address ? ` · ${escapeHtml(p.address)}` : ""}</span>
       </button>`;
     li.querySelector("button").addEventListener("click", () => {
-      map.setView([c.lat, c.lon], 17);
+      map.setView([p.lat, p.lon], 18);
       marker.openPopup();
     });
     els.results.appendChild(li);
   }
-  const hidden = state.cafes.length - visible.length;
-  setStatus(`${visible.length} café${visible.length === 1 ? "" : "s"} found${hidden ? ` (${hidden} hidden by filters)` : ""}.`);
+  if (!state.origin) return;
+  const hidden = state.places.length - visible.length;
+  const direct = visible.filter((p) => p.match === "direct").length;
+  const likely = visible.length - direct;
+  let text = `${direct} ${escapeHtml(cat.label.toLowerCase())} mapped nearby`;
+  if (likely) text += `, plus ${likely} likely place${likely === 1 ? "" : "s"}`;
+  if (hidden) text += ` (${hidden} hidden by filters)`;
+  text += ".";
+  if (!direct) {
+    text += ` OpenStreetMap may simply not have it here yet: if you know one,
+      <a href="${osmEditLink(state.origin.lat, state.origin.lon)}" target="_blank" rel="noopener">add it on OSM</a>.`;
+  }
+  setStatus(text);
 }
 
-async function searchAround(origin) {
+async function search() {
+  const { origin, category } = state;
+  if (!origin) return;
   const radius = Number(els.radius.value);
-  state.origin = origin;
-  setStatus("Searching cafés…");
+  setStatus(`Looking for ${escapeHtml(category.label.toLowerCase())}…`);
   originMarker?.remove();
   radiusCircle?.remove();
-  originMarker = L.circleMarker([origin.lat, origin.lon], { radius: 7, color: "#6b3e26", fillOpacity: 1 }).addTo(map);
-  radiusCircle = L.circle([origin.lat, origin.lon], { radius, color: "#6b3e26", weight: 1, fillOpacity: 0.05 }).addTo(map);
+  originMarker = L.circleMarker([origin.lat, origin.lon], { radius: 7, color: ACCENT, fillOpacity: 1 }).addTo(map);
+  radiusCircle = L.circle([origin.lat, origin.lon], { radius, color: ACCENT, weight: 1, fillOpacity: 0.04 }).addTo(map);
   map.fitBounds(radiusCircle.getBounds());
   try {
-    state.cafes = await findCafes(origin, radius);
+    const places = await findPlaces(origin, radius, category);
+    if (state.category !== category || state.origin !== origin) return; // a newer search won
+    state.places = places;
     render();
   } catch (err) {
-    state.cafes = [];
+    state.places = [];
     render();
-    setStatus(err.message, true);
+    setStatus(escapeHtml(err.message), true);
   }
 }
+
+function searchAround(origin) {
+  state.origin = origin;
+  return search();
+}
+
+function selectCategory(id) {
+  state.category = getCategory(id);
+  state.enabled.clear();
+  state.places = [];
+  history.replaceState(null, "", `#cat=${state.category.id}`);
+  renderCategoryControls();
+  render();
+  search();
+}
+
+for (const cat of CATEGORIES) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.dataset.id = cat.id;
+  btn.innerHTML = `<span aria-hidden="true">${cat.emoji}</span> ${escapeHtml(cat.label)}`;
+  btn.addEventListener("click", () => selectCategory(cat.id));
+  els.categories.appendChild(btn);
+}
+renderCategoryControls();
 
 els.form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -96,7 +178,7 @@ els.form.addEventListener("submit", async (e) => {
   try {
     await searchAround(await geocode(text));
   } catch (err) {
-    setStatus(err.message, true);
+    setStatus(escapeHtml(err.message), true);
   }
 });
 
@@ -110,6 +192,6 @@ els.locate.addEventListener("click", () => {
   );
 });
 
-els.radius.addEventListener("change", () => state.origin && searchAround(state.origin));
-Object.values(els.filters).forEach((el) => el.addEventListener("change", render));
+els.radius.addEventListener("change", search);
+els.directOnly.addEventListener("change", render);
 map.on("contextmenu", (e) => searchAround({ lat: e.latlng.lat, lon: e.latlng.lng })); // right click / long press

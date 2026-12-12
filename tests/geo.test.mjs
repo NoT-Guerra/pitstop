@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { getCategory } from "../src/categories.js";
 import {
   applyFilters, buildOverpassQuery, escapeHtml, formatDistance, haversine, parseOverpass, safeUrl,
 } from "../src/geo.js";
@@ -19,38 +20,119 @@ test("formatDistance", () => {
   assert.equal(formatDistance(1430), "1.4 km");
 });
 
-test("buildOverpassQuery validates input and includes nodes and ways", () => {
-  const q = buildOverpassQuery(CESENA, 1000);
-  assert.match(q, /node\["amenity"="cafe"\]\(around:1000,44\.139100,12\.243100\)/);
-  assert.match(q, /way\["amenity"="cafe"\]/);
-  assert.match(q, /out center tags/);
-  assert.throws(() => buildOverpassQuery({ lat: NaN, lon: 1 }, 100));
-  assert.throws(() => buildOverpassQuery(CESENA, 50_000));
+test("buildOverpassQuery: one nwr selector per rule, validated input", () => {
+  const q = buildOverpassQuery(CESENA, 1000, getCategory("cafe"));
+  assert.match(q, /nwr\["amenity"="cafe"\]\(around:1000,44\.139100,12\.243100\);/);
+  assert.match(q, /out center tags;$/);
+  assert.throws(() => buildOverpassQuery({ lat: NaN, lon: 1 }, 100, getCategory("cafe")));
+  assert.throws(() => buildOverpassQuery(CESENA, 50_000, getCategory("cafe")));
+
+  const condoms = buildOverpassQuery(CESENA, 500, getCategory("condoms"));
+  assert.match(condoms, /nwr\["amenity"="vending_machine"\]\["vending"~"\(\^\|;\) \*condoms \*\(;\|\$\)"\]/);
+  assert.match(condoms, /nwr\["amenity"="pharmacy"\]/);
+
+  const water = buildOverpassQuery(CESENA, 500, getCategory("water"));
+  assert.match(water, /\["access"!~"\^\(private\|no\|customers\|permit\)\$"\]/);
+  assert.equal(water.match(/nwr/g).length, 3);
 });
 
-const SAMPLE = {
+test("unknown category id falls back to the first category", () => {
+  assert.equal(getCategory("nope").id, "water");
+});
+
+const CAFES = {
   elements: [
-    { type: "node", id: 1, lat: 44.14, lon: 12.25, tags: { name: "Far", internet_access: "wlan" } },
-    { type: "node", id: 2, lat: 44.1392, lon: 12.2432, tags: { name: "Near", outdoor_seating: "yes", "addr:street": "Via Roma", "addr:housenumber": "1", "addr:city": "Cesena" } },
-    { type: "way", id: 3, center: { lat: 44.139, lon: 12.244 }, tags: { wheelchair: "yes" } },
-    { type: "node", id: 2, lat: 44.1392, lon: 12.2432, tags: { name: "Near" } }, // duplicate
-    { type: "relation", id: 4, tags: { name: "No coordinates" } },
+    { type: "node", id: 1, lat: 44.14, lon: 12.25, tags: { amenity: "cafe", name: "Far", internet_access: "wlan" } },
+    { type: "node", id: 2, lat: 44.1392, lon: 12.2432, tags: { amenity: "cafe", name: "Near", outdoor_seating: "yes", "addr:street": "Via Roma", "addr:housenumber": "1", "addr:city": "Cesena" } },
+    { type: "way", id: 3, center: { lat: 44.139, lon: 12.244 }, tags: { amenity: "cafe", wheelchair: "yes" } },
+    { type: "node", id: 2, lat: 44.1392, lon: 12.2432, tags: { amenity: "cafe", name: "Near" } }, // duplicate
+    { type: "relation", id: 4, tags: { amenity: "cafe", name: "No coordinates" } },
   ],
 };
 
 test("parseOverpass: dedupes, drops elements without coordinates, sorts by distance", () => {
-  const cafes = parseOverpass(SAMPLE, CESENA);
-  assert.deepEqual(cafes.map((c) => c.name), ["Near", "Unnamed café", "Far"]);
-  assert.equal(cafes[0].address, "Via Roma 1, Cesena");
-  assert.ok(cafes[0].outdoor && !cafes[0].wifi);
-  assert.equal(cafes[1].id, "way/3");
+  const places = parseOverpass(CAFES, CESENA, getCategory("cafe"));
+  assert.deepEqual(places.map((p) => p.name), ["Near", "Café", "Far"]);
+  assert.equal(places[0].address, "Via Roma 1, Cesena");
+  assert.equal(places[1].id, "way/3");
 });
 
-test("applyFilters requires every enabled feature", () => {
-  const cafes = parseOverpass(SAMPLE, CESENA);
-  assert.deepEqual(applyFilters(cafes, { wifi: true }).map((c) => c.name), ["Far"]);
-  assert.equal(applyFilters(cafes, { wifi: false, outdoor: false }).length, 3);
-  assert.equal(applyFilters(cafes, { wifi: true, outdoor: true }).length, 0);
+test("applyFilters requires every enabled filter of the category", () => {
+  const cafe = getCategory("cafe");
+  const places = parseOverpass(CAFES, CESENA, cafe);
+  assert.deepEqual(applyFilters(places, cafe, new Set(["wifi"])).map((p) => p.name), ["Far"]);
+  assert.equal(applyFilters(places, cafe, new Set()).length, 3);
+  assert.equal(applyFilters(places, cafe, new Set(["wifi", "outdoor"])).length, 0);
+});
+
+const NEAR = { lat: 44.1392, lon: 12.2432 };
+const node = (id, tags, at = NEAR) => ({ type: "node", id, ...at, tags });
+
+test("vending lists: one item of a semicolon list matches, substrings do not", () => {
+  const cat = getCategory("condoms");
+  const places = parseOverpass({
+    elements: [
+      node(1, { amenity: "vending_machine", vending: "drinks; condoms" }),
+      node(2, { amenity: "vending_machine", vending: "condoms_xl" }),
+      node(3, { amenity: "vending_machine", vending: "sweets" }),
+      node(4, { amenity: "pharmacy", name: "Farmacia" }),
+    ],
+  }, CESENA, cat);
+  assert.deepEqual(places.map((p) => p.id), ["node/1", "node/4"]);
+  assert.equal(places[0].match, "direct");
+  assert.equal(places[1].match, "likely");
+  assert.deepEqual(applyFilters(places, cat, new Set(), { directOnly: true }).map((p) => p.id), ["node/1"]);
+});
+
+test("a tobacconist is a likely match for top-ups; a top-up machine is direct", () => {
+  const cat = getCategory("topup");
+  const [machine, shop] = parseOverpass({
+    elements: [
+      node(1, { amenity: "vending_machine", vending: "telephone_vouchers" }),
+      node(2, { shop: "tobacco", name: "Tabacchi 12" }, { lat: 44.15, lon: 12.25 }),
+    ],
+  }, CESENA, cat);
+  assert.equal(machine.match, "direct");
+  assert.equal(machine.name, "Top-up vending machine");
+  assert.equal(shop.match, "likely");
+  assert.equal(shop.name, "Tabacchi 12");
+});
+
+test("private toilets and private fountains are excluded", () => {
+  const toilets = parseOverpass({
+    elements: [
+      node(1, { amenity: "toilets", fee: "no", wheelchair: "yes" }),
+      node(2, { amenity: "toilets", access: "customers" }),
+      node(3, { amenity: "toilets", access: "private" }),
+    ],
+  }, CESENA, getCategory("toilets"));
+  assert.deepEqual(toilets.map((p) => p.id), ["node/1"]);
+  assert.ok(toilets[0].details.includes("Free"));
+
+  const water = parseOverpass({
+    elements: [
+      node(1, { man_made: "water_tap", drinking_water: "yes", bottle: "yes" }),
+      node(2, { man_made: "water_tap" }), // potability unknown: not shown
+      node(3, { amenity: "fountain" }), // decorative
+      node(4, { amenity: "drinking_water", access: "private" }),
+    ],
+  }, CESENA, getCategory("water"));
+  assert.deepEqual(water.map((p) => p.id), ["node/1"]);
+  assert.equal(applyFilters(water, getCategory("water"), new Set(["bottle"])).length, 1);
+});
+
+test("describe: readable vending items, payments and survey date", () => {
+  const [p] = parseOverpass({
+    elements: [node(1, {
+      amenity: "vending_machine", vending: "telephone_vouchers;SIM_cards", "payment:coins": "yes",
+      "payment:credit_cards": "yes", check_date: "2025-06-01",
+    })],
+  }, CESENA, getCategory("vending"));
+  assert.deepEqual(p.details, [
+    "Sells: phone top-ups, SIM cards",
+    "Pay with: coins, credit cards",
+    "Last checked on the ground: 2025-06-01",
+  ]);
 });
 
 test("safeUrl and escapeHtml block injection from map data", () => {

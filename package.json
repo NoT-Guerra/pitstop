@@ -1,9 +1,10 @@
 {
-  "name": "cafe-finder",
+  "name": "pitstop",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "start": "npx --yes serve ."
+    "start": "npx --yes serve .",
+    "coverage": "node scripts/coverage.mjs"
   }
 }
