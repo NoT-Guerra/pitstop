@@ -44,7 +44,10 @@ The café search this project started from is kept as one category among eight.
   walking route can be longer: every popup has an OSM **walking directions** link.
 - **"Wrong? Fix on OSM"** link on every result, and an "add it on OSM" link when nothing is
   mapped nearby: the app's weak point is data coverage, so it points users at the fix.
-- Search a city or address, use your current location, or right-click / long-press the map.
+- Search a city, address or postcode, use your current location, or right-click / long-press
+  the map. Searches prefer places near the visible map: a bare postcode is ambiguous across
+  countries (`47822` is Santarcangelo di Romagna, but also a village in Ukraine, which
+  Nominatim ranks first), and the search box shows the place that was understood.
 - Responsive layout; requests are cached per query so filters never re-hit the free APIs.
 
 ## Mapping things to OSM tags
