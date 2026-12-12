@@ -156,3 +156,17 @@ test("every category has a noun and at least one direct rule", async () => {
     assert.ok(c.rules.some((r) => r.match === "direct"), c.id);
   }
 });
+
+test("parking meters are not listed as vending machines; bars are likely cafés", () => {
+  const vending = parseOverpass({
+    elements: [
+      node(1, { amenity: "vending_machine", vending: "parking_tickets" }),
+      node(2, { amenity: "vending_machine", vending: "drinks;sweets" }),
+      node(3, { amenity: "vending_machine" }),
+    ],
+  }, CESENA, getCategory("vending"));
+  assert.deepEqual(vending.map((p) => p.id), ["node/2", "node/3"]);
+
+  const [bar] = parseOverpass({ elements: [node(1, { amenity: "bar", name: "Bar Roma" })] }, CESENA, getCategory("cafe"));
+  assert.equal(bar.match, "likely");
+});
