@@ -141,3 +141,18 @@ test("safeUrl and escapeHtml block injection from map data", () => {
   assert.equal(safeUrl("http://bar.it/x"), "http://bar.it/x");
   assert.equal(escapeHtml('<b onclick="x">'), "&lt;b onclick=&quot;x&quot;&gt;");
 });
+
+test("compass gives the 8-point direction", async () => {
+  const { compass } = await import("../src/geo.js");
+  assert.equal(compass(CESENA, BOLOGNA), "NW");
+  assert.equal(compass(CESENA, { lat: 44.2, lon: 12.2431 }), "N");
+  assert.equal(compass(CESENA, { lat: 44.1391, lon: 12.3 }), "E");
+});
+
+test("every category has a noun and at least one direct rule", async () => {
+  const { CATEGORIES } = await import("../src/categories.js");
+  for (const c of CATEGORIES) {
+    assert.equal(c.noun.length, 2, c.id);
+    assert.ok(c.rules.some((r) => r.match === "direct"), c.id);
+  }
+});

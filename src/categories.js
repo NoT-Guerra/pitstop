@@ -24,6 +24,7 @@ const yes = (key) => (t) => t[key] === "yes";
 export const CATEGORIES = [
   {
     id: "water",
+    noun: ["drinking water point", "drinking water points"],
     label: "Drinking water",
     emoji: "🚰",
     rules: [
@@ -38,6 +39,7 @@ export const CATEGORIES = [
   },
   {
     id: "toilets",
+    noun: ["public toilet", "public toilets"],
     label: "Public toilets",
     emoji: "🚻",
     rules: [{ match: "direct", label: "Public toilets", tags: [is("amenity", "toilets"), PUBLIC] }],
@@ -50,6 +52,7 @@ export const CATEGORIES = [
   },
   {
     id: "topup",
+    noun: ["top-up point", "top-up points"],
     label: "Phone top-up",
     emoji: "📱",
     rules: [
@@ -62,6 +65,7 @@ export const CATEGORIES = [
   },
   {
     id: "charging",
+    noun: ["charging point", "charging points"],
     label: "Phone charging",
     emoji: "🔌",
     rules: [{ match: "direct", label: "Device charging station", tags: [is("amenity", "device_charging_station")] }],
@@ -69,6 +73,7 @@ export const CATEGORIES = [
   },
   {
     id: "cigarettes",
+    noun: ["cigarette machine", "cigarette machines"],
     label: "Cigarette machine",
     emoji: "🚬",
     rules: [
@@ -79,6 +84,7 @@ export const CATEGORIES = [
   },
   {
     id: "condoms",
+    noun: ["condom machine", "condom machines"],
     label: "Condom machine",
     emoji: "🛡️",
     rules: [
@@ -89,6 +95,7 @@ export const CATEGORIES = [
   },
   {
     id: "vending",
+    noun: ["vending machine", "vending machines"],
     label: "Any vending machine",
     emoji: "🥤",
     rules: [{ match: "direct", label: "Vending machine", tags: [is("amenity", "vending_machine"), PUBLIC] }],
@@ -101,6 +108,7 @@ export const CATEGORIES = [
   },
   {
     id: "cafe",
+    noun: ["café", "cafés"],
     label: "Café",
     emoji: "☕",
     rules: [{ match: "direct", label: "Café", tags: [is("amenity", "cafe")] }],

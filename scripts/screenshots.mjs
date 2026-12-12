@@ -14,6 +14,7 @@ const SHOTS = [
   { file: "water.png", cat: "water", viewport: { width: 1280, height: 800 } },
   { file: "toilets.png", cat: "toilets", viewport: { width: 1280, height: 800 } },
   { file: "condoms.png", cat: "condoms", viewport: { width: 1280, height: 800 }, radius: "1000" },
+  { file: "vending.png", cat: "vending", viewport: { width: 1280, height: 800 }, radius: "1000" },
   { file: "topup-mobile.png", cat: "topup", viewport: { width: 390, height: 844 }, isMobile: true },
 ];
 
@@ -29,7 +30,7 @@ for (const shot of SHOTS) {
   if (shot.radius) await page.selectOption("#radius", shot.radius);
   for (let attempt = 1; attempt <= 3; attempt++) {
     await page.click("#locate");
-    await page.waitForFunction(() => /mapped nearby|error|failed/i.test(document.getElementById("status").textContent), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /mapped nearby|error|failed|denied/i.test(document.getElementById("status").textContent), null, { timeout: 60_000 });
     if (!(await page.locator("#status.error").count())) break;
     await page.waitForTimeout(20_000 * attempt);
   }
