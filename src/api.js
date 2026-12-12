@@ -12,9 +12,15 @@ async function cached(key, loader) {
   return cache.get(key);
 }
 
-/** Geocode free text to {lat, lon, label}. */
-export function geocode(text) {
-  const url = `${NOMINATIM}?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`;
+/**
+ * Geocode free text to {lat, lon, label}.
+ * `viewbox` (two opposite corners [lon1, lat1, lon2, lat2], usually the visible map) makes Nominatim prefer
+ * results in that area without excluding others: a bare postcode like "47822" otherwise
+ * resolves to whichever country Nominatim ranks first (Ukraine, in that case).
+ */
+export function geocode(text, viewbox) {
+  const bias = viewbox ? `&viewbox=${viewbox.map((v) => v.toFixed(4)).join(",")}` : "";
+  const url = `${NOMINATIM}?format=jsonv2&limit=1${bias}&q=${encodeURIComponent(text)}`;
   return cached(url, async () => {
     const res = await fetch(url, { headers: { Accept: "application/json" } });
     if (!res.ok) throw new Error(`Geocoding failed (HTTP ${res.status})`);

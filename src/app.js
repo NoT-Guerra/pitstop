@@ -188,7 +188,10 @@ els.form.addEventListener("submit", async (e) => {
   if (!text) return;
   setStatus("Looking up the place…");
   try {
-    await searchAround(await geocode(text));
+    const b = map.getBounds().pad(1); // prefer places near what is on screen
+    const place = await geocode(text, [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()]);
+    els.place.value = place.label.split(",").slice(0, 3).join(",").trim(); // show what was understood
+    await searchAround(place);
   } catch (err) {
     setStatus(escapeHtml(err.message), true);
   }
