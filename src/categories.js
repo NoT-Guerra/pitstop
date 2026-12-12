@@ -64,14 +64,6 @@ export const CATEGORIES = [
     filters: [],
   },
   {
-    id: "charging",
-    noun: ["charging point", "charging points"],
-    label: "Phone charging",
-    emoji: "🔌",
-    rules: [{ match: "direct", label: "Device charging station", tags: [is("amenity", "device_charging_station")] }],
-    filters: [{ id: "free", label: "Free", test: (t) => t.fee === "no" }],
-  },
-  {
     id: "cigarettes",
     noun: ["cigarette machine", "cigarette machines"],
     label: "Cigarette machine",
