@@ -13,6 +13,20 @@ account, no tracking.
 
 **Live:** https://not-guerra.github.io/cafe-finder/
 
+## Screenshots
+
+Live OpenStreetMap data around the centre of Cesena (rendered by
+[`scripts/screenshots.mjs`](scripts/screenshots.mjs)).
+
+| Drinking water | Public toilets |
+|---|---|
+| ![Drinking fountains within 500 m](docs/screenshots/water.png) | ![Public toilets within 500 m](docs/screenshots/toilets.png) |
+| **Condom machine: no machine mapped, pharmacies as likely matches** | **Phone top-up on a phone: nothing mapped nearby** |
+| ![Pharmacies shown as likely matches](docs/screenshots/condoms.png) | <img src="docs/screenshots/topup-mobile.png" alt="Mobile layout, empty result with a link to add the place on OSM" width="300"> |
+
+The last two show the app being honest about the data: when OSM has no direct match it says
+so, falls back to clearly labelled proxies, and links to the OSM editor.
+
 ## Why this and not Google Maps
 
 General map apps are built around **businesses**: they rank restaurants, shops and cafés,
