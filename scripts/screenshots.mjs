@@ -19,6 +19,7 @@ const SHOTS = [
 ];
 
 mkdirSync(OUT, { recursive: true });
+const cspViolations = [];
 const browser = await chromium.launch();
 for (const shot of SHOTS) {
   const context = await browser.newContext({
@@ -26,6 +27,12 @@ for (const shot of SHOTS) {
     geolocation: WHERE, permissions: ["geolocation"],
   });
   const page = await context.newPage();
+  // The page must work within its own Content-Security-Policy: collect any violation.
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (e) =>
+      window.__cspViolations.push(`${e.violatedDirective} blocked ${e.blockedURI || "inline"}`));
+  });
   await page.goto(`${BASE}#cat=${shot.cat}`);
   if (shot.radius) await page.selectOption("#radius", shot.radius);
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -43,6 +50,11 @@ for (const shot of SHOTS) {
   }
   await page.screenshot({ path: `${OUT}/${shot.file}` });
   console.log(`${shot.file}: ${await page.locator("#status").textContent()}`);
+  cspViolations.push(...(await page.evaluate(() => window.__cspViolations)).map((v) => `${shot.file}: ${v}`));
   await context.close();
 }
 await browser.close();
+if (cspViolations.length) {
+  console.error(`Content-Security-Policy violations:\n${[...new Set(cspViolations)].join("\n")}`);
+  process.exit(1);
+}

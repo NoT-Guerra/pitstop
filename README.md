@@ -210,6 +210,25 @@ scripts/screenshots.mjs  # renders screenshots with live data (Playwright, Scree
 tests/                # node:test
 ```
 
+## Security and privacy
+
+It is a static site with no backend, no accounts and no stored data, so the realistic risks
+are in the browser and in the build pipeline:
+
+- **Untrusted map data.** Names, addresses, opening hours and websites come from
+  OpenStreetMap, which anyone can edit. Everything is HTML-escaped before it reaches the DOM or a
+  Leaflet popup, and only `http(s)` links are rendered (no `javascript:` URLs). Leaflet's
+  `bindPopup` renders raw HTML by design
+  ([CVE-2025-69993](https://nvd.nist.gov/vuln/detail/CVE-2025-69993)), which is why the escaping
+  happens before it.
+- **Content-Security-Policy** (meta tag in `index.html`): scripts only from this site and the
+  SRI-pinned Leaflet on unpkg, network calls only to Nominatim and Overpass, images only from OSM
+  tiles. The Screenshots workflow fails if the page triggers a CSP violation.
+- **Location.** The 📍 button asks the browser for permission; the position is sent only to
+  Overpass (to search around it) and never stored. Typed searches go to Nominatim.
+- **CI.** Workflows run with a read-only token, actions are pinned to commit SHAs and there are
+  no secrets.
+
 ## Deploy
 
 GitHub → **Settings → Pages → Deploy from a branch → `main` / root**.

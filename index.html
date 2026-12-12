@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Only this site, Leaflet from unpkg (pinned by SRI below), OSM tiles and the two OSM APIs.
+       Anything else (an injected script, a tracking pixel, a form posting elsewhere) is blocked. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' https://unpkg.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src https://nominatim.openstreetmap.org https://overpass-api.de; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PitStop: the small stops near you</title>
   <meta name="description" content="Find drinking fountains, public toilets, phone top-ups and vending machines near you, from OpenStreetMap. No API key, no tracking.">
