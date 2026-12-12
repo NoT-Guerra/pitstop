@@ -3,7 +3,7 @@
 [![CI](https://github.com/NoT-Guerra/cafe-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/NoT-Guerra/cafe-finder/actions/workflows/ci.yml)
 
 **Find the small stops that big map apps skip**: drinking fountains, public toilets, places
-to top up a phone, phone charging points, cigarette and condom vending machines, any vending
+to top up a phone's SIM credit, cigarette and condom vending machines, any vending
 machine, and cafés. Pick what you need, search a place or use your location, and PitStop
 lists what OpenStreetMap knows within walking range.
 
@@ -25,11 +25,11 @@ tags such as `fee`, `bottle`, `changing_table` or `payment:coins`.
 
 PitStop is therefore deliberately narrow: one category at a time, short radii (250 m to
 2 km), straight-to-the-point details, and an honest label when a result is only a guess.
-The café search this project started from is kept as one category among eight.
+The café search this project started from is kept as one category among seven.
 
 ## Features
 
-- **Category picker**: drinking water, public toilets, phone top-up, phone charging,
+- **Category picker**: drinking water, public toilets, phone top-up (SIM credit),
   cigarette machine, condom machine, any vending machine, café. The choice is kept in the
   URL (`#cat=toilets`), so a search can be bookmarked or shared.
 - **Direct vs likely matches.** A *direct* match is the thing itself (a condom vending
@@ -58,16 +58,14 @@ candidates) and into a JS predicate (to decide which rule matched and label the 
 so the two cannot drift apart. The rules come from the OSM wiki pages for
 [`amenity=vending_machine`](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dvending_machine),
 [`vending=*`](https://wiki.openstreetmap.org/wiki/Template:Map_Features:vending),
-[`amenity=drinking_water`](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Ddrinking_water),
-[`amenity=toilets`](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dtoilets) and
-[`amenity=device_charging_station`](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Ddevice_charging_station).
+[`amenity=drinking_water`](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Ddrinking_water)
+and [`amenity=toilets`](https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dtoilets).
 
 | Category | Direct match | Likely match (proxy) |
 |---|---|---|
 | 🚰 Drinking water | `amenity=drinking_water`; `man_made=water_tap` + `drinking_water=yes`; `amenity=fountain` + `drinking_water=yes` | – |
 | 🚻 Public toilets | `amenity=toilets` | – |
 | 📱 Phone top-up | vending machine with `vending` ∋ `telephone_vouchers` or `SIM_cards` | `shop=tobacco`, `shop=mobile_phone` |
-| 🔌 Phone charging | `amenity=device_charging_station` | – |
 | 🚬 Cigarette machine | vending machine with `vending` ∋ `cigarettes` | `shop=tobacco` |
 | 🛡️ Condom machine | vending machine with `vending` ∋ `condoms` | `amenity=pharmacy` |
 | 🥤 Any vending machine | `amenity=vending_machine`, except parking meters | – |
@@ -94,9 +92,10 @@ Decisions worth explaining:
   top-ups, and too many false positives would make the "likely" label meaningless.
 - **Why pharmacies for condoms.** They always sell them, but only during opening hours,
   which the popup shows; the machine (often outside the pharmacy itself) is the 24h option.
-- **"Phone charging" is power, "phone top-up" is credit.** In Italian *ricarica* means both,
-  so both are offered as separate categories. Generic `amenity=charging_station` is for
-  vehicles and is deliberately not used.
+- **No "phone charging" category.** It was in a first draft, because the Italian *ricarica*
+  means both phone credit and battery charging. The use case is credit top-ups, and OSM barely
+  maps charging points anyway (`amenity=device_charging_station`: 0 in Cesena and Bologna, 9 in
+  Rome), so it was dropped rather than kept as an almost always empty category.
 
 ## OSM coverage: what to expect
 
@@ -120,7 +119,6 @@ a country with a very active mapping community.
 | 📱 Phone top-up | SIM card vending machine | direct | 0 | 0 | 0 | 0 | 0 |
 | 📱 / 🚬 | Tobacconist | likely | 1 | 88 (11% / 24%) | 155 (10% / 19%) | 285 (7% / 7%) | 35 (80% / 46%) |
 | 📱 Phone top-up | Mobile phone shop | likely | 0 | 9 | 72 | 68 | 101 |
-| 🔌 Phone charging | Device charging station | direct | 0 | 0 | 1 | 9 | 2 |
 | 🚬 Cigarette machine | Cigarette vending machine | direct | 1 | 24 (4% / 33%) | 95 (1% / 12%) | 29 (0% / 17%) | 795 (1% / 70%) |
 | 🛡️ Condom machine | Condom vending machine | direct | 0 | 17 (0% / 41%) | 39 (3% / 44%) | 17 (0% / 24%) | 10 (0% / 50%) |
 | 🛡️ Condom machine | Pharmacy | likely | 13 (8% / 8%) | 142 (37% / 26%) | 451 (33% / 25%) | 604 (22% / 7%) | 306 (98% / 43%) |
